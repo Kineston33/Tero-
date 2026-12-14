@@ -68,6 +68,9 @@ export default class StartScene extends Phaser.Scene {
     this.tero.play(FLIGHT_ANIMATION);
 
     this.isFlying = false;
+    this.hasImpacted = false;
+    this.impactCount = 0;
+    this.impactReason = null;
     this.verticalVelocity = 0;
     // Phaser's pointerdown covers mouse clicks and touch; one press produces one impulse.
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.handleFlightInput, this);
@@ -84,6 +87,8 @@ export default class StartScene extends Phaser.Scene {
   }
 
   handleFlightInput() {
+    if (this.hasImpacted) return;
+
     if (!this.isFlying) {
       this.isFlying = true;
       this.titleText.setVisible(false);
@@ -93,8 +98,42 @@ export default class StartScene extends Phaser.Scene {
     this.verticalVelocity = -FLAP_VELOCITY;
   }
 
+  registerImpact(reason) {
+    if (this.hasImpacted) return false;
+
+    this.hasImpacted = true;
+    this.impactCount += 1;
+    this.impactReason = reason;
+    this.isFlying = false;
+    this.verticalVelocity = 0;
+    this.tero.anims.stop();
+    return true;
+  }
+
+  getObstacleImpactReason() {
+    const halfWidth = this.tero.displayWidth / 2;
+    const halfHeight = this.tero.displayHeight / 2;
+    const teroLeft = this.tero.x - halfWidth;
+    const teroRight = this.tero.x + halfWidth;
+    const teroTop = this.tero.y - halfHeight;
+    const teroBottom = this.tero.y + halfHeight;
+
+    for (const obstacle of this.arcadeBackground.obstacles) {
+      const pipeLeft = obstacle.graphic.x;
+      const pipeRight = pipeLeft + obstacle.width;
+      if (teroRight < pipeLeft || teroLeft > pipeRight) continue;
+
+      const gapTop = obstacle.gapCenter - obstacle.gapHeight / 2;
+      const gapBottom = obstacle.gapCenter + obstacle.gapHeight / 2;
+      if (teroTop <= gapTop) return 'upper-pipe';
+      if (teroBottom >= gapBottom) return 'lower-pipe';
+    }
+
+    return null;
+  }
+
   update(_time, delta) {
-    if (!this.isFlying) return;
+    if (!this.isFlying || this.hasImpacted) return;
 
     this.arcadeBackground.updateDistantLayers(delta);
     this.arcadeBackground.updateGround(delta);
@@ -111,14 +150,20 @@ export default class StartScene extends Phaser.Scene {
     const ceilingY = halfHeight;
     const floorY = GROUND_SURFACE_Y - halfHeight;
 
-    if (nextY < ceilingY) {
-      nextY = ceilingY;
-      this.verticalVelocity = Math.max(0, this.verticalVelocity);
-    } else if (nextY > floorY) {
-      nextY = floorY;
-      this.verticalVelocity = 0;
+    if (nextY <= ceilingY && this.verticalVelocity < 0) {
+      this.tero.y = ceilingY;
+      this.registerImpact('ceiling');
+      return;
+    }
+
+    if (nextY >= floorY && this.verticalVelocity > 0) {
+      this.tero.y = floorY;
+      this.registerImpact('ground');
+      return;
     }
 
     this.tero.y = nextY;
+    const pipeImpact = this.getObstacleImpactReason();
+    if (pipeImpact) this.registerImpact(pipeImpact);
   }
 }

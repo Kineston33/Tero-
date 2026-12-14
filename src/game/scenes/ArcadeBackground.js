@@ -143,7 +143,7 @@ function createObstaclePair(scene, x, gapCenter) {
   const graphic = scene.add.graphics().setDepth(LAYER_DEPTH.obstacles).setX(x).setVisible(false);
   drawPipePair(graphic, gapCenter);
 
-  return { graphic, gapCenter, gapHeight: OBSTACLE_GAP_HEIGHT, active: false };
+  return { graphic, width: OBSTACLE_WIDTH, gapCenter, gapHeight: OBSTACLE_GAP_HEIGHT, active: false };
 }
 
 function drawGround(graphics) {
