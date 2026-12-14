@@ -8,6 +8,7 @@ const FLAP_VELOCITY = 360;
 const MAX_FALL_SPEED = 480;
 const MAX_FRAME_DELTA = 1 / 30;
 const GROUND_SURFACE_Y = 552;
+const SPEED_INCREASE_PER_POINT = 0.05;
 const PERSONAL_BEST_STORAGE_KEY = 'tero.personalBest';
 const PREVIOUS_SCORE_STORAGE_KEY = 'tero.previousScore';
 
@@ -332,6 +333,7 @@ export default class StartScene extends Phaser.Scene {
       obstacle.scored = true;
       this.score += 1;
       this.scoreText.setText(String(this.score));
+      this.arcadeBackground.setSpeedMultiplier(1 + this.score * SPEED_INCREASE_PER_POINT);
 
       if (this.score > this.personalBest) {
         this.personalBest = this.score;

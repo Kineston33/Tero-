@@ -12,6 +12,7 @@ const OBSTACLE_SPACING = 220;
 const OBSTACLE_CAP_HEIGHT = 24;
 const OBSTACLE_POOL_SIZE = 3;
 const OBSTACLE_GAP_CENTERS = [220, 340, 260, 375, 300, 190];
+const MAX_SPEED_MULTIPLIER = 1.5;
 
 const LAYER_DEPTH = {
   sky: -20,
@@ -73,11 +74,11 @@ function createBush(scene, x, y, rows, cellSize = 8) {
   return { graphic, width };
 }
 
-function createLayerScroller(elements, speed, gap) {
+function createLayerScroller(elements, baseSpeed, gap, speedState) {
   let fractionalPixels = 0;
 
   return (deltaMs) => {
-    fractionalPixels += (speed * deltaMs) / 1000;
+    fractionalPixels += (baseSpeed * speedState.multiplier * deltaMs) / 1000;
     const pixelStep = Math.floor(fractionalPixels);
     if (pixelStep === 0) return;
 
@@ -184,6 +185,7 @@ function drawGround(graphics) {
 }
 
 export default function createArcadeBackground(scene) {
+  const speedState = { multiplier: 1 };
   const sky = scene.add
     .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x70c5ce)
     .setDepth(LAYER_DEPTH.sky);
@@ -210,14 +212,14 @@ export default function createArcadeBackground(scene) {
 
   let groundDistance = 0;
   const updateGround = (deltaMs) => {
-    groundDistance = (groundDistance + (GROUND_SPEED * deltaMs) / 1000) % GAME_WIDTH;
+    groundDistance = (groundDistance + (GROUND_SPEED * speedState.multiplier * deltaMs) / 1000) % GAME_WIDTH;
     const pixelOffset = Math.floor(groundDistance);
     firstGround.x = pixelOffset === 0 ? 0 : -pixelOffset;
     secondGround.x = GAME_WIDTH - pixelOffset;
   };
 
-  const scrollClouds = createLayerScroller(clouds, CLOUD_SPEED, 64);
-  const scrollVegetation = createLayerScroller(vegetation, VEGETATION_SPEED, 24);
+  const scrollClouds = createLayerScroller(clouds, CLOUD_SPEED, 64, speedState);
+  const scrollVegetation = createLayerScroller(vegetation, VEGETATION_SPEED, 24, speedState);
   const updateDistantLayers = (deltaMs) => {
     scrollClouds(deltaMs);
     scrollVegetation(deltaMs);
@@ -233,7 +235,7 @@ export default function createArcadeBackground(scene) {
     )
   ));
   const updateObstacles = (deltaMs) => {
-    obstacleFractionalPixels += (OBSTACLE_SPEED * deltaMs) / 1000;
+    obstacleFractionalPixels += (OBSTACLE_SPEED * speedState.multiplier * deltaMs) / 1000;
     const pixelStep = Math.floor(obstacleFractionalPixels);
     if (pixelStep === 0) return;
 
@@ -266,6 +268,13 @@ export default function createArcadeBackground(scene) {
     }
   };
 
+  const setSpeedMultiplier = (multiplier) => {
+    const requestedMultiplier = Number(multiplier);
+    speedState.multiplier = Number.isFinite(requestedMultiplier)
+      ? Math.min(Math.max(requestedMultiplier, 1), MAX_SPEED_MULTIPLIER)
+      : 1;
+  };
+
   return {
     sky,
     clouds,
@@ -275,5 +284,6 @@ export default function createArcadeBackground(scene) {
     updateGround,
     updateDistantLayers,
     updateObstacles,
+    setSpeedMultiplier,
   };
 }
