@@ -8,6 +8,7 @@ const FLAP_VELOCITY = 360;
 const MAX_FALL_SPEED = 480;
 const MAX_FRAME_DELTA = 1 / 30;
 const GROUND_SURFACE_Y = 552;
+const PERSONAL_BEST_STORAGE_KEY = 'tero.personalBest';
 
 const FLIGHT_FRAMES = [
   { key: 'tero-wing-up' },
@@ -22,6 +23,26 @@ const TERO_VISIBLE_BOUNDS = {
   'tero-wing-mid': { left: 2, top: 10, right: 48, bottom: 54 },
   'tero-wing-down': { left: 1, top: 10, right: 48, bottom: 54 },
 };
+
+function loadPersonalBest() {
+  try {
+    const storedValue = window.localStorage.getItem(PERSONAL_BEST_STORAGE_KEY);
+    if (storedValue === null || !/^(0|[1-9]\d*)$/.test(storedValue)) return 0;
+
+    const parsedValue = Number(storedValue);
+    return Number.isSafeInteger(parsedValue) ? parsedValue : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function savePersonalBest(score) {
+  try {
+    window.localStorage.setItem(PERSONAL_BEST_STORAGE_KEY, String(score));
+  } catch {
+    // The current session still keeps the best score if browser storage is unavailable.
+  }
+}
 
 export default class StartScene extends Phaser.Scene {
   constructor() {
@@ -55,6 +76,7 @@ export default class StartScene extends Phaser.Scene {
     }
 
     this.score = 0;
+    this.personalBest = loadPersonalBest();
     this.scoreText = this.add
       .text(GAME_WIDTH / 2, 42, '0', {
         fontFamily: 'monospace',
@@ -64,6 +86,18 @@ export default class StartScene extends Phaser.Scene {
         stroke: '#23653a',
         strokeThickness: 5,
         letterSpacing: 2,
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setDepth(20);
+    this.personalBestText = this.add
+      .text(GAME_WIDTH / 2, 80, `RÉCORD: ${this.personalBest}`, {
+        fontFamily: 'monospace',
+        fontSize: '16px',
+        fontStyle: 'bold',
+        color: '#f6c453',
+        stroke: '#23653a',
+        strokeThickness: 3,
         align: 'center',
       })
       .setOrigin(0.5)
@@ -144,6 +178,12 @@ export default class StartScene extends Phaser.Scene {
       obstacle.scored = true;
       this.score += 1;
       this.scoreText.setText(String(this.score));
+
+      if (this.score > this.personalBest) {
+        this.personalBest = this.score;
+        this.personalBestText.setText(`RÉCORD: ${this.personalBest}`);
+        savePersonalBest(this.personalBest);
+      }
     }
   }
 
