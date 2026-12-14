@@ -3,6 +3,12 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../constants.js';
 import createArcadeBackground from './ArcadeBackground.js';
 
 const FLIGHT_ANIMATION = 'tero-flight';
+const GRAVITY = 950;
+const FLAP_VELOCITY = 360;
+const MAX_FALL_SPEED = 480;
+const MAX_FRAME_DELTA = 1 / 30;
+const GROUND_SURFACE_Y = 552;
+
 const FLIGHT_FRAMES = [
   { key: 'tero-wing-up' },
   { key: 'tero-wing-mid' },
@@ -41,7 +47,7 @@ export default class StartScene extends Phaser.Scene {
       });
     }
 
-    this.add
+    this.titleText = this.add
       .text(GAME_WIDTH / 2, 142, 'TERO', {
         fontFamily: 'Arial, sans-serif',
         fontSize: '42px',
@@ -61,8 +67,13 @@ export default class StartScene extends Phaser.Scene {
       .setDepth(10);
     this.tero.play(FLIGHT_ANIMATION);
 
-    this.add
-      .text(GAME_WIDTH / 2, 414, 'Phaser 3 está funcionando', {
+    this.isFlying = false;
+    this.verticalVelocity = 0;
+    // Phaser's pointerdown covers mouse clicks and touch; one press produces one impulse.
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, this.handleFlightInput, this);
+
+    this.instructionText = this.add
+      .text(GAME_WIDTH / 2, 414, 'TOCÁ PARA VOLAR', {
         fontFamily: 'Arial, sans-serif',
         fontSize: '18px',
         color: '#f3f4f6',
@@ -70,15 +81,40 @@ export default class StartScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(10);
+  }
 
-    this.add
-      .text(GAME_WIDTH / 2, 448, 'Prototipo arcade 2D · 9:16', {
-        fontFamily: 'Arial, sans-serif',
-        fontSize: '13px',
-        color: '#a7adbd',
-        align: 'center',
-      })
-      .setOrigin(0.5)
-      .setDepth(10);
+  handleFlightInput() {
+    if (!this.isFlying) {
+      this.isFlying = true;
+      this.titleText.setVisible(false);
+      this.instructionText.setVisible(false);
+    }
+
+    this.verticalVelocity = -FLAP_VELOCITY;
+  }
+
+  update(_time, delta) {
+    if (!this.isFlying) return;
+
+    const deltaSeconds = Math.min(delta / 1000, MAX_FRAME_DELTA);
+    this.verticalVelocity = Math.min(
+      this.verticalVelocity + GRAVITY * deltaSeconds,
+      MAX_FALL_SPEED,
+    );
+
+    let nextY = this.tero.y + this.verticalVelocity * deltaSeconds;
+    const halfHeight = this.tero.displayHeight / 2;
+    const ceilingY = halfHeight;
+    const floorY = GROUND_SURFACE_Y - halfHeight;
+
+    if (nextY < ceilingY) {
+      nextY = ceilingY;
+      this.verticalVelocity = Math.max(0, this.verticalVelocity);
+    } else if (nextY > floorY) {
+      nextY = floorY;
+      this.verticalVelocity = 0;
+    }
+
+    this.tero.y = nextY;
   }
 }
