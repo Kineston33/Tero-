@@ -36,4 +36,5 @@ body {
 
 #game-container canvas {
   display: block;
+  image-rendering: pixelated;
 }
