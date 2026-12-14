@@ -3,6 +3,8 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../constants.js';
 const GROUND_SURFACE_Y = 552;
 const GROUND_RENDER_TOP = GROUND_SURFACE_Y - 4;
 const GROUND_SPEED = 60;
+const CLOUD_SPEED = 12;
+const VEGETATION_SPEED = 30;
 
 const LAYER_DEPTH = {
   sky: -20,
@@ -47,6 +49,50 @@ function drawBush(graphics, x, y, rows, cellSize = 8) {
   });
 }
 
+function createCloud(scene, x, y, rows, cellSize = 8) {
+  const graphic = scene.add.graphics().setDepth(LAYER_DEPTH.clouds).setX(x);
+  drawPixelCloud(graphic, 0, y, rows, cellSize);
+  const width = rows.reduce((max, row) => Math.max(max, row.length), 0) * cellSize;
+
+  return { graphic, width };
+}
+
+function createBush(scene, x, y, rows, cellSize = 8) {
+  const graphic = scene.add.graphics().setDepth(LAYER_DEPTH.vegetation).setX(x);
+  drawBush(graphic, 0, y, rows, cellSize);
+  const width = rows.reduce((max, row) => Math.max(max, row.length), 0) * cellSize;
+
+  return { graphic, width };
+}
+
+function createLayerScroller(elements, speed, gap) {
+  let fractionalPixels = 0;
+
+  return (deltaMs) => {
+    fractionalPixels += (speed * deltaMs) / 1000;
+    const pixelStep = Math.floor(fractionalPixels);
+    if (pixelStep === 0) return;
+
+    fractionalPixels -= pixelStep;
+    for (let i = 0; i < elements.length; i++) {
+      elements[i].graphic.x -= pixelStep;
+    }
+
+    for (let i = 0; i < elements.length; i++) {
+      const element = elements[i];
+      if (element.graphic.x + element.width >= 0) continue;
+
+      let rightmost = -Infinity;
+      for (let j = 0; j < elements.length; j++) {
+        if (i === j) continue;
+        rightmost = Math.max(rightmost, elements[j].graphic.x + elements[j].width);
+      }
+
+      element.graphic.x = Math.max(GAME_WIDTH, rightmost + gap);
+    }
+  };
+}
+
 function drawGround(graphics) {
   const grassTop = GROUND_SURFACE_Y;
 
@@ -89,20 +135,21 @@ export default function createArcadeBackground(scene) {
     .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x70c5ce)
     .setDepth(LAYER_DEPTH.sky);
 
-  const clouds = scene.add.graphics().setDepth(LAYER_DEPTH.clouds);
-  drawPixelCloud(clouds, 20, 88, ['00011000', '00111100', '01111110', '11111111', '11111111', '01111110']);
-  drawPixelCloud(clouds, 270, 180, ['0001000', '0011100', '0111110', '1111111', '1111111']);
-  drawPixelCloud(clouds, 68, 350, ['001100', '011110', '111111', '111111']);
+  // These positions and shapes match the approved static layout exactly.
+  const clouds = [
+    createCloud(scene, 20, 88, ['00011000', '00111100', '01111110', '11111111', '11111111', '01111110']),
+    createCloud(scene, 270, 180, ['0001000', '0011100', '0111110', '1111111', '1111111']),
+    createCloud(scene, 68, 350, ['001100', '011110', '111111', '111111']),
+  ];
+  const vegetation = [
+    createBush(scene, -8, 520, ['001100', '011110', '111111', '111111']),
+    createBush(scene, 54, 528, ['0110', '1111', '1111']),
+    createBush(scene, 124, 512, ['001100', '011110', '111111', '111111']),
+    createBush(scene, 224, 520, ['001100', '011110', '111111', '111111']),
+    createBush(scene, 310, 528, ['0110', '1111', '1111']),
+  ];
 
-  const vegetation = scene.add.graphics().setDepth(LAYER_DEPTH.vegetation);
-  const bush = ['001100', '011110', '111111', '111111'];
-  drawBush(vegetation, -8, 520, bush);
-  drawBush(vegetation, 54, 528, ['0110', '1111', '1111'], 8);
-  drawBush(vegetation, 124, 512, bush);
-  drawBush(vegetation, 224, 520, bush);
-  drawBush(vegetation, 310, 528, ['0110', '1111', '1111'], 8);
-
-  // Two prebuilt 360px segments remain adjacent while their pixel offset loops.
+  // Two prebuilt 360px segments retain the existing 60px/s ground loop.
   const firstGround = scene.add.graphics().setDepth(LAYER_DEPTH.ground);
   const secondGround = scene.add.graphics().setDepth(LAYER_DEPTH.ground).setX(GAME_WIDTH);
   drawGround(firstGround);
@@ -116,11 +163,19 @@ export default function createArcadeBackground(scene) {
     secondGround.x = GAME_WIDTH - pixelOffset;
   };
 
+  const scrollClouds = createLayerScroller(clouds, CLOUD_SPEED, 64);
+  const scrollVegetation = createLayerScroller(vegetation, VEGETATION_SPEED, 24);
+  const updateDistantLayers = (deltaMs) => {
+    scrollClouds(deltaMs);
+    scrollVegetation(deltaMs);
+  };
+
   return {
     sky,
     clouds,
     vegetation,
     ground: [firstGround, secondGround],
     updateGround,
+    updateDistantLayers,
   };
 }

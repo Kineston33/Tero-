@@ -96,6 +96,7 @@ export default class StartScene extends Phaser.Scene {
   update(_time, delta) {
     if (!this.isFlying) return;
 
+    this.arcadeBackground.updateDistantLayers(delta);
     this.arcadeBackground.updateGround(delta);
 
     const deltaSeconds = Math.min(delta / 1000, MAX_FRAME_DELTA);
