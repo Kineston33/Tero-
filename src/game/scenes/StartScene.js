@@ -98,6 +98,7 @@ export default class StartScene extends Phaser.Scene {
 
     this.arcadeBackground.updateDistantLayers(delta);
     this.arcadeBackground.updateGround(delta);
+    this.arcadeBackground.updateObstacles(delta);
 
     const deltaSeconds = Math.min(delta / 1000, MAX_FRAME_DELTA);
     this.verticalVelocity = Math.min(

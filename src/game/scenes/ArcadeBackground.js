@@ -5,12 +5,20 @@ const GROUND_RENDER_TOP = GROUND_SURFACE_Y - 4;
 const GROUND_SPEED = 60;
 const CLOUD_SPEED = 12;
 const VEGETATION_SPEED = 30;
+const OBSTACLE_SPEED = 60;
+const OBSTACLE_WIDTH = 72;
+const OBSTACLE_GAP_HEIGHT = 144;
+const OBSTACLE_SPACING = 220;
+const OBSTACLE_CAP_HEIGHT = 24;
+const OBSTACLE_POOL_SIZE = 3;
+const OBSTACLE_GAP_CENTERS = [220, 340, 260, 375, 300, 190];
 
 const LAYER_DEPTH = {
   sky: -20,
   clouds: -10,
   vegetation: -5,
   ground: 0,
+  obstacles: 5,
 };
 
 function drawPixelCloud(graphics, x, y, rows, cellSize = 8) {
@@ -93,6 +101,51 @@ function createLayerScroller(elements, speed, gap) {
   };
 }
 
+function drawPipeBody(graphics, y, height) {
+  if (height <= 0) return;
+
+  graphics.fillStyle(0x23653a, 1);
+  graphics.fillRect(4, y, 64, height);
+  graphics.fillStyle(0x4caa42, 1);
+  graphics.fillRect(8, y, 56, height);
+  graphics.fillStyle(0x83d34b, 1);
+  graphics.fillRect(16, y, 8, height);
+  graphics.fillStyle(0x37823c, 1);
+  graphics.fillRect(56, y, 8, height);
+}
+
+function drawPipeCap(graphics, y) {
+  graphics.fillStyle(0x23653a, 1);
+  graphics.fillRect(0, y, OBSTACLE_WIDTH, OBSTACLE_CAP_HEIGHT);
+  graphics.fillStyle(0x4caa42, 1);
+  graphics.fillRect(4, y + 4, OBSTACLE_WIDTH - 8, OBSTACLE_CAP_HEIGHT - 8);
+  graphics.fillStyle(0x83d34b, 1);
+  graphics.fillRect(8, y + 4, 8, OBSTACLE_CAP_HEIGHT - 8);
+  graphics.fillStyle(0x37823c, 1);
+  graphics.fillRect(OBSTACLE_WIDTH - 16, y + 4, 8, OBSTACLE_CAP_HEIGHT - 8);
+  graphics.fillStyle(0x23653a, 1);
+  graphics.fillRect(0, y + OBSTACLE_CAP_HEIGHT - 4, OBSTACLE_WIDTH, 4);
+}
+
+function drawPipePair(graphics, gapCenter) {
+  graphics.clear();
+  const gapTop = gapCenter - OBSTACLE_GAP_HEIGHT / 2;
+  const gapBottom = gapTop + OBSTACLE_GAP_HEIGHT;
+
+  // The upper pipe hangs from the top and the lower pipe rises from the ground.
+  drawPipeBody(graphics, 0, gapTop - OBSTACLE_CAP_HEIGHT);
+  drawPipeCap(graphics, gapTop - OBSTACLE_CAP_HEIGHT);
+  drawPipeCap(graphics, gapBottom);
+  drawPipeBody(graphics, gapBottom + OBSTACLE_CAP_HEIGHT, GROUND_SURFACE_Y - gapBottom - OBSTACLE_CAP_HEIGHT);
+}
+
+function createObstaclePair(scene, x, gapCenter) {
+  const graphic = scene.add.graphics().setDepth(LAYER_DEPTH.obstacles).setX(x).setVisible(false);
+  drawPipePair(graphic, gapCenter);
+
+  return { graphic, gapCenter, gapHeight: OBSTACLE_GAP_HEIGHT, active: false };
+}
+
 function drawGround(graphics) {
   const grassTop = GROUND_SURFACE_Y;
 
@@ -170,12 +223,56 @@ export default function createArcadeBackground(scene) {
     scrollVegetation(deltaMs);
   };
 
+  let nextGapIndex = OBSTACLE_POOL_SIZE;
+  let obstacleFractionalPixels = 0;
+  const obstacles = Array.from({ length: OBSTACLE_POOL_SIZE }, (_, index) => (
+    createObstaclePair(
+      scene,
+      GAME_WIDTH + index * OBSTACLE_SPACING,
+      OBSTACLE_GAP_CENTERS[index],
+    )
+  ));
+  const updateObstacles = (deltaMs) => {
+    obstacleFractionalPixels += (OBSTACLE_SPEED * deltaMs) / 1000;
+    const pixelStep = Math.floor(obstacleFractionalPixels);
+    if (pixelStep === 0) return;
+
+    obstacleFractionalPixels -= pixelStep;
+    for (let i = 0; i < obstacles.length; i++) {
+      const obstacle = obstacles[i];
+      obstacle.graphic.x -= pixelStep;
+      if (!obstacle.active) {
+        obstacle.active = true;
+        obstacle.graphic.setVisible(true);
+      }
+    }
+
+    for (let i = 0; i < obstacles.length; i++) {
+      const obstacle = obstacles[i];
+      if (obstacle.graphic.x + OBSTACLE_WIDTH >= 0) continue;
+
+      let rightmost = -Infinity;
+      for (let j = 0; j < obstacles.length; j++) {
+        if (i === j) continue;
+        rightmost = Math.max(rightmost, obstacles[j].graphic.x);
+      }
+
+      const nextCenter = OBSTACLE_GAP_CENTERS[nextGapIndex % OBSTACLE_GAP_CENTERS.length];
+      nextGapIndex += 1;
+      obstacle.graphic.x = rightmost + OBSTACLE_SPACING;
+      obstacle.gapCenter = nextCenter;
+      drawPipePair(obstacle.graphic, nextCenter);
+    }
+  };
+
   return {
     sky,
     clouds,
     vegetation,
     ground: [firstGround, secondGround],
+    obstacles,
     updateGround,
     updateDistantLayers,
+    updateObstacles,
   };
 }
