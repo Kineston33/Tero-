@@ -9,6 +9,7 @@ const MAX_FALL_SPEED = 480;
 const MAX_FRAME_DELTA = 1 / 30;
 const GROUND_SURFACE_Y = 552;
 const PERSONAL_BEST_STORAGE_KEY = 'tero.personalBest';
+const PREVIOUS_SCORE_STORAGE_KEY = 'tero.previousScore';
 
 const FLIGHT_FRAMES = [
   { key: 'tero-wing-up' },
@@ -24,9 +25,9 @@ const TERO_VISIBLE_BOUNDS = {
   'tero-wing-down': { left: 1, top: 10, right: 48, bottom: 54 },
 };
 
-function loadPersonalBest() {
+function loadSavedScore(storageKey) {
   try {
-    const storedValue = window.localStorage.getItem(PERSONAL_BEST_STORAGE_KEY);
+    const storedValue = window.localStorage.getItem(storageKey);
     if (storedValue === null || !/^(0|[1-9]\d*)$/.test(storedValue)) return 0;
 
     const parsedValue = Number(storedValue);
@@ -36,17 +37,50 @@ function loadPersonalBest() {
   }
 }
 
-function savePersonalBest(score) {
+function saveScore(storageKey, score) {
   try {
-    window.localStorage.setItem(PERSONAL_BEST_STORAGE_KEY, String(score));
+    window.localStorage.setItem(storageKey, String(score));
   } catch {
-    // The current session still keeps the best score if browser storage is unavailable.
+    // The current session remains playable if browser storage is unavailable.
   }
+}
+
+function drawPixelGlove(graphics, x, y, cellSize = 6) {
+  const outline = [
+    '....####....', '....####....', '....####....', '....####....',
+    '....####....', '....####....', '....####....', '....######..',
+    '...########.', '..##########', '.###########', '############',
+    '###########.', '.##########.', '..########..', '...######...',
+  ];
+  const fill = [
+    '.....##.....', '.....##.....', '.....##.....', '.....##.....',
+    '.....##.....', '.....##.....', '.....##.....', '.....####...',
+    '....######..', '...########.', '..########..', '.##########.',
+    '.#########..', '..########..', '...######...', '....####....',
+  ];
+
+  graphics.fillStyle(0x23653a, 1);
+  outline.forEach((row, rowIndex) => {
+    row.split('').forEach((pixel, columnIndex) => {
+      if (pixel === '#') graphics.fillRect(x + columnIndex * cellSize, y + rowIndex * cellSize, cellSize, cellSize);
+    });
+  });
+
+  graphics.fillStyle(0xf7ffff, 1);
+  fill.forEach((row, rowIndex) => {
+    row.split('').forEach((pixel, columnIndex) => {
+      if (pixel === '#') graphics.fillRect(x + columnIndex * cellSize, y + rowIndex * cellSize, cellSize, cellSize);
+    });
+  });
 }
 
 export default class StartScene extends Phaser.Scene {
   constructor() {
     super('StartScene');
+  }
+
+  init(data = {}) {
+    this.startInReadyState = Boolean(data.ready);
   }
 
   preload() {
@@ -75,8 +109,10 @@ export default class StartScene extends Phaser.Scene {
       });
     }
 
+    const startInReadyState = Boolean(this.startInReadyState);
     this.score = 0;
-    this.personalBest = loadPersonalBest();
+    this.personalBest = loadSavedScore(PERSONAL_BEST_STORAGE_KEY);
+    this.previousScore = loadSavedScore(PREVIOUS_SCORE_STORAGE_KEY);
     this.scoreText = this.add
       .text(GAME_WIDTH / 2, 42, '0', {
         fontFamily: 'monospace',
@@ -89,7 +125,8 @@ export default class StartScene extends Phaser.Scene {
         align: 'center',
       })
       .setOrigin(0.5)
-      .setDepth(20);
+      .setDepth(20)
+      .setVisible(startInReadyState);
     this.personalBestText = this.add
       .text(GAME_WIDTH / 2, 80, `RÉCORD: ${this.personalBest}`, {
         fontFamily: 'monospace',
@@ -101,18 +138,24 @@ export default class StartScene extends Phaser.Scene {
         align: 'center',
       })
       .setOrigin(0.5)
-      .setDepth(20);
+      .setDepth(20)
+      .setVisible(startInReadyState);
 
     this.titleText = this.add
-      .text(GAME_WIDTH / 2, 142, 'TERO', {
-        fontFamily: 'Arial, sans-serif',
+      .text(GAME_WIDTH / 2, 166, 'TERO', {
+        fontFamily: 'monospace',
         fontSize: '42px',
         fontStyle: 'bold',
         color: '#f6c453',
         letterSpacing: 5,
       })
       .setOrigin(0.5)
-      .setDepth(10);
+      .setDepth(10)
+      .setVisible(!startInReadyState);
+
+    this.handGraphic = this.add.graphics().setDepth(10);
+    drawPixelGlove(this.handGraphic, 144, 246);
+    this.handGraphic.setVisible(!startInReadyState);
 
     // All source frames are 48x54, so the centered sprite keeps the same
     // position and proportions throughout the animation.
@@ -120,10 +163,13 @@ export default class StartScene extends Phaser.Scene {
       .sprite(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'tero-wing-mid')
       .setOrigin(0.5)
       .setScale(1)
-      .setDepth(10);
+      .setDepth(10)
+      .setVisible(startInReadyState);
     this.tero.play(FLIGHT_ANIMATION);
 
     this.isFlying = false;
+    this.isReady = startInReadyState;
+    this.hasStarted = startInReadyState;
     this.hasImpacted = false;
     this.isRestarting = false;
     this.impactCount = 0;
@@ -137,24 +183,59 @@ export default class StartScene extends Phaser.Scene {
     // Phaser's pointerdown covers mouse clicks and touch; one press produces one impulse.
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.handleFlightInput, this);
 
-    this.instructionText = this.add
-      .text(GAME_WIDTH / 2, 414, 'TOCÁ PARA VOLAR', {
-        fontFamily: 'Arial, sans-serif',
-        fontSize: '18px',
+    this.startInstructionText = this.add
+      .text(GAME_WIDTH / 2, 388, 'TOCÁ LA PANTALLA PARA EMPEZAR', {
+        fontFamily: 'monospace',
+        fontSize: '14px',
         color: '#f3f4f6',
         align: 'center',
       })
       .setOrigin(0.5)
-      .setDepth(10);
+      .setDepth(11)
+      .setVisible(!startInReadyState);
+    this.previousScoreText = this.add
+      .text(GAME_WIDTH / 2, 476, `ANTERIOR: ${this.previousScore}`, {
+        fontFamily: 'monospace',
+        fontSize: '12px',
+        color: '#d6e4e6',
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setDepth(10)
+      .setVisible(!startInReadyState);
+    this.waitInstructionText = this.add
+      .text(GAME_WIDTH / 2, 420, 'TOCÁ PARA VOLAR', {
+        fontFamily: 'monospace',
+        fontSize: '16px',
+        color: '#f3f4f6',
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setDepth(11)
+      .setVisible(startInReadyState);
   }
 
   handleFlightInput() {
-    if (this.hasImpacted) return;
+    if (this.hasImpacted || this.isRestarting) return;
+
+    if (!this.hasStarted) {
+      this.hasStarted = true;
+      this.isReady = true;
+      this.titleText.setVisible(false);
+      this.handGraphic.setVisible(false);
+      this.startInstructionText.setVisible(false);
+      this.previousScoreText.setVisible(false);
+      this.tero.setVisible(true);
+      this.scoreText.setVisible(true);
+      this.personalBestText.setVisible(true);
+      this.waitInstructionText.setVisible(true);
+      return;
+    }
 
     if (!this.isFlying) {
       this.isFlying = true;
-      this.titleText.setVisible(false);
-      this.instructionText.setVisible(false);
+      this.isReady = false;
+      this.waitInstructionText.setVisible(false);
     }
 
     this.verticalVelocity = -FLAP_VELOCITY;
@@ -169,6 +250,7 @@ export default class StartScene extends Phaser.Scene {
     this.isFlying = false;
     this.verticalVelocity = 0;
     this.tero.anims.stop();
+    saveScore(PREVIOUS_SCORE_STORAGE_KEY, this.score);
     this.showGameOver();
     return true;
   }
@@ -235,7 +317,7 @@ export default class StartScene extends Phaser.Scene {
     if (this.isRestarting) return;
 
     this.isRestarting = true;
-    this.scene.restart();
+    this.scene.restart({ ready: true });
   }
 
   updateScore() {
@@ -254,7 +336,7 @@ export default class StartScene extends Phaser.Scene {
       if (this.score > this.personalBest) {
         this.personalBest = this.score;
         this.personalBestText.setText(`RÉCORD: ${this.personalBest}`);
-        savePersonalBest(this.personalBest);
+        saveScore(PERSONAL_BEST_STORAGE_KEY, this.personalBest);
       }
     }
   }
