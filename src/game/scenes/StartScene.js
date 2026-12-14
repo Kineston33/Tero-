@@ -16,6 +16,13 @@ const FLIGHT_FRAMES = [
   { key: 'tero-wing-mid' },
 ];
 
+// Tight alpha bounds of the existing 48x54 PNG frames (right/bottom are exclusive).
+const TERO_VISIBLE_BOUNDS = {
+  'tero-wing-up': { left: 1, top: 0, right: 48, bottom: 54 },
+  'tero-wing-mid': { left: 2, top: 10, right: 48, bottom: 54 },
+  'tero-wing-down': { left: 1, top: 10, right: 48, bottom: 54 },
+};
+
 export default class StartScene extends Phaser.Scene {
   constructor() {
     super('StartScene');
@@ -46,6 +53,21 @@ export default class StartScene extends Phaser.Scene {
         repeat: -1,
       });
     }
+
+    this.score = 0;
+    this.scoreText = this.add
+      .text(GAME_WIDTH / 2, 42, '0', {
+        fontFamily: 'monospace',
+        fontSize: '30px',
+        fontStyle: 'bold',
+        color: '#f7ffff',
+        stroke: '#23653a',
+        strokeThickness: 5,
+        letterSpacing: 2,
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setDepth(20);
 
     this.titleText = this.add
       .text(GAME_WIDTH / 2, 142, 'TERO', {
@@ -110,23 +132,57 @@ export default class StartScene extends Phaser.Scene {
     return true;
   }
 
+  updateScore() {
+    const teroLeft = this.tero.x - this.tero.displayWidth / 2;
+
+    for (const obstacle of this.arcadeBackground.obstacles) {
+      if (!obstacle.active || obstacle.scored) continue;
+
+      const pipeRight = obstacle.graphic.x + obstacle.width;
+      if (pipeRight >= teroLeft) continue;
+
+      obstacle.scored = true;
+      this.score += 1;
+      this.scoreText.setText(String(this.score));
+    }
+  }
+
+  getTeroCollisionBounds() {
+    const frame = this.tero.frame;
+    const frameWidth = frame.realWidth;
+    const frameHeight = frame.realHeight;
+    const animationFrame = this.tero.anims.currentFrame;
+    const visibleBounds = TERO_VISIBLE_BOUNDS[animationFrame?.textureKey] ?? {
+      left: 0,
+      top: 0,
+      right: frameWidth,
+      bottom: frameHeight,
+    };
+    const scaleX = this.tero.displayWidth / frameWidth;
+    const scaleY = this.tero.displayHeight / frameHeight;
+    const frameLeft = this.tero.x - this.tero.displayOriginX * scaleX;
+    const frameTop = this.tero.y - this.tero.displayOriginY * scaleY;
+
+    return {
+      left: frameLeft + visibleBounds.left * scaleX,
+      right: frameLeft + visibleBounds.right * scaleX,
+      top: frameTop + visibleBounds.top * scaleY,
+      bottom: frameTop + visibleBounds.bottom * scaleY,
+    };
+  }
+
   getObstacleImpactReason() {
-    const halfWidth = this.tero.displayWidth / 2;
-    const halfHeight = this.tero.displayHeight / 2;
-    const teroLeft = this.tero.x - halfWidth;
-    const teroRight = this.tero.x + halfWidth;
-    const teroTop = this.tero.y - halfHeight;
-    const teroBottom = this.tero.y + halfHeight;
+    const teroBounds = this.getTeroCollisionBounds();
 
     for (const obstacle of this.arcadeBackground.obstacles) {
       const pipeLeft = obstacle.graphic.x;
       const pipeRight = pipeLeft + obstacle.width;
-      if (teroRight < pipeLeft || teroLeft > pipeRight) continue;
+      if (teroBounds.right <= pipeLeft || teroBounds.left >= pipeRight) continue;
 
       const gapTop = obstacle.gapCenter - obstacle.gapHeight / 2;
       const gapBottom = obstacle.gapCenter + obstacle.gapHeight / 2;
-      if (teroTop <= gapTop) return 'upper-pipe';
-      if (teroBottom >= gapBottom) return 'lower-pipe';
+      if (teroBounds.top < gapTop) return 'upper-pipe';
+      if (teroBounds.bottom > gapBottom) return 'lower-pipe';
     }
 
     return null;
@@ -164,6 +220,11 @@ export default class StartScene extends Phaser.Scene {
 
     this.tero.y = nextY;
     const pipeImpact = this.getObstacleImpactReason();
-    if (pipeImpact) this.registerImpact(pipeImpact);
+    if (pipeImpact) {
+      this.registerImpact(pipeImpact);
+      return;
+    }
+
+    this.updateScore();
   }
 }

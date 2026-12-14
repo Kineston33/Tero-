@@ -143,7 +143,7 @@ function createObstaclePair(scene, x, gapCenter) {
   const graphic = scene.add.graphics().setDepth(LAYER_DEPTH.obstacles).setX(x).setVisible(false);
   drawPipePair(graphic, gapCenter);
 
-  return { graphic, width: OBSTACLE_WIDTH, gapCenter, gapHeight: OBSTACLE_GAP_HEIGHT, active: false };
+  return { graphic, width: OBSTACLE_WIDTH, gapCenter, gapHeight: OBSTACLE_GAP_HEIGHT, active: false, scored: false };
 }
 
 function drawGround(graphics) {
@@ -261,6 +261,7 @@ export default function createArcadeBackground(scene) {
       nextGapIndex += 1;
       obstacle.graphic.x = rightmost + OBSTACLE_SPACING;
       obstacle.gapCenter = nextCenter;
+      obstacle.scored = false;
       drawPipePair(obstacle.graphic, nextCenter);
     }
   };
