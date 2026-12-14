@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants.js';
+import createArcadeBackground from './ArcadeBackground.js';
 
 const FLIGHT_ANIMATION = 'tero-flight';
 const FLIGHT_FRAMES = [
@@ -21,6 +22,8 @@ export default class StartScene extends Phaser.Scene {
   }
 
   create() {
+    createArcadeBackground(this);
+
     // Keep sampling crisp for this pixel-art character, without changing the
     // renderer settings for the rest of the project.
     for (const { key } of FLIGHT_FRAMES) {
@@ -46,14 +49,16 @@ export default class StartScene extends Phaser.Scene {
         color: '#f6c453',
         letterSpacing: 5,
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(10);
 
     // All source frames are 48x54, so the centered sprite keeps the same
     // position and proportions throughout the animation.
     this.tero = this.add
       .sprite(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'tero-wing-mid')
       .setOrigin(0.5)
-      .setScale(1);
+      .setScale(1)
+      .setDepth(10);
     this.tero.play(FLIGHT_ANIMATION);
 
     this.add
@@ -63,7 +68,8 @@ export default class StartScene extends Phaser.Scene {
         color: '#f3f4f6',
         align: 'center',
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(10);
 
     this.add
       .text(GAME_WIDTH / 2, 448, 'Prototipo arcade 2D · 9:16', {
@@ -72,6 +78,7 @@ export default class StartScene extends Phaser.Scene {
         color: '#a7adbd',
         align: 'center',
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(10);
   }
 }
