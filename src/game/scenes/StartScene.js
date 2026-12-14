@@ -91,6 +91,7 @@ export default class StartScene extends Phaser.Scene {
     this.load.audio('tero-flap', 'assets/audio/flap.wav');
     this.load.audio('tero-score', 'assets/audio/score.wav');
     this.load.audio('tero-hit', 'assets/audio/hit.wav');
+    this.load.audio('tero-restart', 'assets/audio/restart.wav');
   }
 
   create() {
@@ -330,6 +331,7 @@ export default class StartScene extends Phaser.Scene {
   restartGame() {
     if (this.isRestarting) return;
 
+    this.playArcadeSound('tero-restart', 0.35);
     this.isRestarting = true;
     this.scene.restart({ ready: true });
   }
