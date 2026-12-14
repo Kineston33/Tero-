@@ -28,7 +28,7 @@ export default class StartScene extends Phaser.Scene {
   }
 
   create() {
-    createArcadeBackground(this);
+    this.arcadeBackground = createArcadeBackground(this);
 
     // Keep sampling crisp for this pixel-art character, without changing the
     // renderer settings for the rest of the project.
@@ -95,6 +95,8 @@ export default class StartScene extends Phaser.Scene {
 
   update(_time, delta) {
     if (!this.isFlying) return;
+
+    this.arcadeBackground.updateGround(delta);
 
     const deltaSeconds = Math.min(delta / 1000, MAX_FRAME_DELTA);
     this.verticalVelocity = Math.min(
