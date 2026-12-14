@@ -88,6 +88,9 @@ export default class StartScene extends Phaser.Scene {
     this.load.image('tero-wing-up', 'assets/tero-wing-up.png');
     this.load.image('tero-wing-mid', 'assets/tero-wing-mid.png');
     this.load.image('tero-wing-down', 'assets/tero-wing-down.png');
+    this.load.audio('tero-flap', 'assets/audio/flap.wav');
+    this.load.audio('tero-score', 'assets/audio/score.wav');
+    this.load.audio('tero-hit', 'assets/audio/hit.wav');
   }
 
   create() {
@@ -169,6 +172,7 @@ export default class StartScene extends Phaser.Scene {
     this.tero.play(FLIGHT_ANIMATION);
 
     this.isFlying = false;
+    this.audioEnabled = false;
     this.isReady = startInReadyState;
     this.hasStarted = startInReadyState;
     this.hasImpacted = false;
@@ -216,9 +220,16 @@ export default class StartScene extends Phaser.Scene {
       .setVisible(startInReadyState);
   }
 
+  playArcadeSound(key, volume = 0.35) {
+    if (!this.audioEnabled) return;
+
+    this.sound.play(key, { volume });
+  }
+
   handleFlightInput() {
     if (this.hasImpacted || this.isRestarting) return;
 
+    this.audioEnabled = true;
     if (!this.hasStarted) {
       this.hasStarted = true;
       this.isReady = true;
@@ -240,6 +251,7 @@ export default class StartScene extends Phaser.Scene {
     }
 
     this.verticalVelocity = -FLAP_VELOCITY;
+    this.playArcadeSound('tero-flap');
   }
 
   registerImpact(reason) {
@@ -250,6 +262,7 @@ export default class StartScene extends Phaser.Scene {
     this.impactReason = reason;
     this.isFlying = false;
     this.verticalVelocity = 0;
+    this.playArcadeSound('tero-hit', 0.45);
     this.tero.anims.stop();
     saveScore(PREVIOUS_SCORE_STORAGE_KEY, this.score);
     this.showGameOver();
@@ -333,6 +346,7 @@ export default class StartScene extends Phaser.Scene {
       obstacle.scored = true;
       this.score += 1;
       this.scoreText.setText(String(this.score));
+      this.playArcadeSound('tero-score', 0.35);
       this.arcadeBackground.setSpeedMultiplier(1 + this.score * SPEED_INCREASE_PER_POINT);
 
       if (this.score > this.personalBest) {
