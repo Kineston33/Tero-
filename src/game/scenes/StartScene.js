@@ -125,9 +125,15 @@ export default class StartScene extends Phaser.Scene {
 
     this.isFlying = false;
     this.hasImpacted = false;
+    this.isRestarting = false;
     this.impactCount = 0;
     this.impactReason = null;
     this.verticalVelocity = 0;
+    this.gameOverShade = null;
+    this.gameOverTitle = null;
+    this.gameOverScoreText = null;
+    this.gameOverPersonalBestText = null;
+    this.retryButton = null;
     // Phaser's pointerdown covers mouse clicks and touch; one press produces one impulse.
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.handleFlightInput, this);
 
@@ -163,7 +169,73 @@ export default class StartScene extends Phaser.Scene {
     this.isFlying = false;
     this.verticalVelocity = 0;
     this.tero.anims.stop();
+    this.showGameOver();
     return true;
+  }
+
+  showGameOver() {
+    this.scoreText.setVisible(false);
+    this.personalBestText.setVisible(false);
+
+    this.gameOverShade = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.68)
+      .setDepth(30);
+    this.gameOverTitle = this.add
+      .text(GAME_WIDTH / 2, 246, 'GAME OVER', {
+        fontFamily: 'monospace',
+        fontSize: '28px',
+        fontStyle: 'bold',
+        color: '#f7ffff',
+        stroke: '#23653a',
+        strokeThickness: 5,
+        letterSpacing: 2,
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setDepth(31);
+    this.gameOverScoreText = this.add
+      .text(GAME_WIDTH / 2, 296, `PUNTOS: ${this.score}`, {
+        fontFamily: 'monospace',
+        fontSize: '20px',
+        fontStyle: 'bold',
+        color: '#f7ffff',
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setDepth(31);
+    this.gameOverPersonalBestText = this.add
+      .text(GAME_WIDTH / 2, 334, `RÉCORD: ${this.personalBest}`, {
+        fontFamily: 'monospace',
+        fontSize: '17px',
+        fontStyle: 'bold',
+        color: '#f6c453',
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setDepth(31);
+    this.retryButton = this.add
+      .text(GAME_WIDTH / 2, 402, 'REINTENTAR', {
+        fontFamily: 'monospace',
+        fontSize: '16px',
+        fontStyle: 'bold',
+        color: '#f7ffff',
+        backgroundColor: '#4caa42',
+        stroke: '#23653a',
+        strokeThickness: 2,
+        align: 'center',
+        padding: { left: 16, right: 16, top: 10, bottom: 10 },
+      })
+      .setOrigin(0.5)
+      .setDepth(31)
+      .setInteractive({ useHandCursor: true });
+    this.retryButton.once('pointerup', this.restartGame, this);
+  }
+
+  restartGame() {
+    if (this.isRestarting) return;
+
+    this.isRestarting = true;
+    this.scene.restart();
   }
 
   updateScore() {
