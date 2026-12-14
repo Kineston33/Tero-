@@ -2,10 +2,10 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../constants.js';
 
 const GROUND_SURFACE_Y = 552;
 const GROUND_RENDER_TOP = GROUND_SURFACE_Y - 4;
-const GROUND_SPEED = 60;
-const CLOUD_SPEED = 12;
-const VEGETATION_SPEED = 30;
-const OBSTACLE_SPEED = 60;
+const GROUND_SPEED = 72;
+const CLOUD_SPEED = 14.4;
+const VEGETATION_SPEED = 36;
+const OBSTACLE_SPEED = 72;
 const OBSTACLE_WIDTH = 72;
 const OBSTACLE_GAP_HEIGHT = 144;
 const OBSTACLE_SPACING = 220;
@@ -204,7 +204,7 @@ export default function createArcadeBackground(scene) {
     createBush(scene, 310, 528, ['0110', '1111', '1111']),
   ];
 
-  // Two prebuilt 360px segments retain the existing 60px/s ground loop.
+  // Two prebuilt 360px segments retain the existing 72px/s ground loop.
   const firstGround = scene.add.graphics().setDepth(LAYER_DEPTH.ground);
   const secondGround = scene.add.graphics().setDepth(LAYER_DEPTH.ground).setX(GAME_WIDTH);
   drawGround(firstGround);
